@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MedSync - AI-Powered Health Companion</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <!-- Load main JS -->
+    <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-brand"><a href="/">MedSync 🤍</a></div>
+        <div class="nav-links">
+            <button id="theme-toggle" class="btn" style="background:transparent; color:var(--text-color); border:1px solid var(--text-color); margin-right:10px;">🌙 Dark Mode</button>
+            {% if session.get('user_id') %}
+                <a href="{{ url_for('dashboard') }}" class="btn">Dashboard</a>
+                <a href="{{ url_for('logout') }}" class="btn btn-danger">Logout</a>
+            {% elif session.get('caregiver_id') %}
+                <a href="{{ url_for('caregiver_dashboard') }}" class="btn">Dashboard</a>
+                <a href="{{ url_for('logout') }}" class="btn btn-danger">Logout</a>
+            {% else %}
+                <a href="{{ url_for('login') }}" class="btn">Login (Patient)</a>
+                <a href="{{ url_for('caregiver_access') }}" class="btn btn-secondary">Caregiver Access</a>
+            {% endif %}
+        </div>
+    </nav>
+
+    <div class="flash-messages">
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert alert-info">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Smart Alert Modal -->
+    <div id="alert-modal" class="modal full-screen-modal">
+        <div class="modal-content">
+            <img id="alert-img" src="" alt="Medicine Image" style="display:none; max-height: 200px; border-radius:10px; margin: 0 auto; display:block;">
+            <h1 id="alert-name" class="alert-title">Medicine Name</h1>
+            <h2 id="alert-dosage" class="alert-subtitle">Dosage</h2>
+            <p id="alert-time">Time</p>
+            <div class="alert-actions">
+                <button class="btn btn-success alert-btn" onclick="takeMedicine()">✅ Taken</button>
+                <button class="btn btn-warning alert-btn" onclick="snoozeMedicine()">⏰ Snooze (10m)</button>
+                <button class="btn btn-danger alert-btn" onclick="skipMedicine()">❌ Skip</button>
+            </div>
+            <!-- Optional language select for voice -->
+            <div style="margin-top:20px; text-align:center;">
+                 <select id="voice-lang" style="font-size:1.2rem; padding:5px;">
+                     <option value="en-US">English</option>
+                     <option value="hi-IN">Hindi</option>
+                     <option value="te-IN">Telugu</option>
+                     <option value="ta-IN">Tamil</option>
+                     <option value="kn-IN">Kannada</option>
+                     <option value="ml-IN">Malayalam</option>
+                 </select>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

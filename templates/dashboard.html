@@ -1,0 +1,174 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="dashboard-header text-center p-3">
+    <h1>Welcome, {{ user.name }}</h1>
+    <p>Your Health Dashboard</p>
+</div>
+
+<div class="grid-container">
+    <!-- API Key Panel -->
+    <div class="card p-3">
+        <h3>🤖 AI Setup (Gemini Key)</h3>
+        <p style="font-size: 0.9rem;">Don't have an API key? <a href="https://aistudio.google.com/app/apikey" target="_blank" style="color:var(--primary); font-weight:bold;">Get a FREE Gemini API Key here</a> (takes 10 seconds).</p>
+        <form method="POST" action="{{ url_for('save_api_key') }}" style="display:flex; gap:10px;">
+            <input type="password" name="api_key" class="form-control" placeholder="Enter Gemini API Key (for Diets & Image Verify)" value="{{ user.gemini_api_key or '' }}" required>
+            <button type="submit" class="btn btn-primary">Save Key</button>
+        </form>
+    </div>
+
+    <!-- Secret Code Panel -->
+    <div class="card p-3">
+        <h3>🔐 Secret Code System</h3>
+        <p>Your Code: 
+            <span id="secret-code" style="filter: blur(5px); font-weight:bold; font-size:1.2rem; transition: 0.3s; display:inline-block;">{{ user.secret_code }}</span> 
+            <button class="btn btn-secondary btn-small" onclick="toggleCode()" id="toggle-code-btn">👁️ Show</button>
+            <button class="btn btn-secondary btn-small" onclick="copyCode('{{ user.secret_code }}')">📋 Copy</button>
+        </p>
+        <form method="POST" action="{{ url_for('generate_secret') }}">
+            <button type="submit" class="btn btn-warning w-100" onclick="return confirm('WARNING: This will log out all caregivers. Continue?')">Regenerate Code</button>
+        </form>
+    </div>
+
+    <!-- AI Diet System -->
+    <div class="card p-3">
+        <h3>🧠 AI Diet Recommendation</h3>
+        <form id="diet-form" onsubmit="getDiet(event)">
+            <input type="text" id="diet-disease" class="form-control" placeholder="Enter condition (e.g., Diabetes, BP)" value="{{ user.disease or '' }}" required>
+            <button type="submit" class="btn btn-primary w-100 mt-2">Get Diet Plan</button>
+        </form>
+        <div id="diet-result" class="mt-2" style="display:none; padding:10px; background:#f0f8ff; border-radius:8px;">
+            <strong>Recommendations:</strong> <span id="diet-rec"></span><br><br>
+            <strong style="color:red;">Avoid:</strong> <span id="diet-avoid"></span>
+        </div>
+    </div>
+    
+    <!-- Health Logs -->
+    <div class="card p-3">
+        <h3>📈 Log Health Vitals</h3>
+        <form method="POST" action="{{ url_for('add_health_log') }}" style="display:flex; gap:10px;">
+            <input type="text" name="symptom" class="form-control" placeholder="e.g. BP, Sugar" required>
+            <input type="text" name="value" class="form-control" placeholder="e.g. 120/80" required>
+            <button type="submit" class="btn btn-primary">Log</button>
+        </form>
+        <ul class="list-unstyled mt-3">
+            {% for log in health_logs %}
+            <li>{{ log.date }} - {{ log.symptom }}: {{ log.value }}</li>
+            {% else %}
+            <li>No health logs yet.</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <!-- Medicine Management -->
+    <div class="card p-3" style="grid-column: 1 / -1;">
+        <h3>💊 Manage Medicines</h3>
+        <form method="POST" action="{{ url_for('add_medicine') }}" enctype="multipart/form-data" class="grid-form">
+            <input type="text" name="name" class="form-control" placeholder="Medicine Name" required>
+            <input type="text" name="dosage" class="form-control" placeholder="Dosage (e.g. 1 pill)" required>
+            <input type="time" name="time" class="form-control" required>
+            <input type="file" name="image" class="form-control" accept="image/*">
+            <button type="submit" class="btn btn-success w-100" style="grid-column: 1 / -1; font-size:1.2rem;">+ Add Medicine</button>
+        </form>
+        
+        <div class="med-list mt-3" style="display:flex; flex-wrap:wrap; gap:15px;">
+            {% for med in medicines %}
+            <div class="med-card card" style="width: 250px;">
+                {% if med.image_path %}
+                <img src="{{ url_for('static', filename='uploads/' + med.image_path) }}" alt="Med" style="width:100%; height:150px; object-fit:cover; border-radius:8px;">
+                {% endif %}
+                <h4>{{ med.name }}</h4>
+                <p>Dosage: {{ med.dosage }}</p>
+                <p>Time: {{ med.time }}</p>
+                <a href="{{ url_for('delete_medicine', med_id=med.id) }}" class="btn btn-danger w-100" onclick="return confirm('Delete this medicine?')">Delete</a>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Caregiver Management -->
+    <div class="card p-3">
+        <h3>👨‍⚕️ Caregiver Requests</h3>
+        <ul class="list-unstyled">
+            {% for req in requests %}
+            <li style="margin-bottom:10px; padding:10px; border:1px solid #ddd; border-radius:5px;">
+                <strong>{{ req.caregiver_name }}</strong> wants access.<br>
+                <div style="display:flex; gap:10px; margin-top:5px;">
+                    <a href="{{ url_for('approve_request', req_id=req.id) }}" class="btn btn-success p-1">Approve</a>
+                    <a href="{{ url_for('reject_request', req_id=req.id) }}" class="btn btn-danger p-1">Reject</a>
+                </div>
+            </li>
+            {% else %}
+            <li>No pending requests.</li>
+            {% endfor %}
+        </ul>
+        <h4 class="mt-3">Approved Caregivers</h4>
+        <ul>
+            {% for cg in caregivers %}
+            <li>{{ cg.caregiver_name }}</li>
+            {% else %}
+            <li>None</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <!-- Activity Log -->
+    <div class="card p-3">
+        <h3>📝 Recent Activity</h3>
+        <ul class="list-unstyled" style="max-height: 200px; overflow-y:auto;">
+            {% for alog in logs %}
+            <li style="font-size:0.9rem; margin-bottom:5px; border-bottom:1px solid #eee; padding-bottom:5px;">
+                <small style="color:gray;">{{ alog.timestamp.strftime('%Y-%m-%d %H:%M') }}</small><br>
+                <strong>{{ alog.performed_by }}:</strong> {{ alog.action }}
+            </li>
+            {% else %}
+            <li>No recent activity.</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+</div>
+
+<!-- Auto-store user info in JS for Smart Alerts -->
+<script>
+    window.USER_ROLE = 'patient';
+    function toggleCode() {
+        const el = document.getElementById('secret-code');
+        const btn = document.getElementById('toggle-code-btn');
+        if(el.style.filter === 'blur(5px)') {
+            el.style.filter = 'none';
+            btn.innerHTML = '🙈 Hide';
+        } else {
+            el.style.filter = 'blur(5px)';
+            btn.innerHTML = '👁️ Show';
+        }
+    }
+    function copyCode(code) {
+        navigator.clipboard.writeText(code);
+        alert("Secret code copied!");
+    }
+    
+    async function getDiet(e) {
+        e.preventDefault();
+        const disease = document.getElementById('diet-disease').value;
+        const btn = e.target.querySelector('button');
+        btn.innerText = "Loading...";
+        const formData = new FormData();
+        formData.append('disease', disease);
+        
+        try {
+            const res = await fetch('{{ url_for("diet_recommendation") }}', {
+                method: 'POST',
+                body: formData
+            });
+            const data = await res.json();
+            document.getElementById('diet-rec').innerText = data.recommendation;
+            document.getElementById('diet-avoid').innerText = data.avoid;
+            document.getElementById('diet-result').style.display = 'block';
+        } catch(err) {
+            console.error(err);
+            alert("Error fetching diet plan.");
+        }
+        btn.innerText = "Get Diet Plan";
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="hero-section text-center">
+    <h1>Welcome to MedSync</h1>
+    <p class="lead">Your AI-Powered Health Companion</p>
+    <div class="card p-4">
+        <h2>Who are you?</h2>
+        <div class="button-group mt-3" style="display:flex; flex-direction:column; gap:15px; margin: 0 auto; max-width: 300px;">
+            <a href="{{ url_for('login') }}" class="btn btn-primary btn-large">I am a Patient</a>
+            <a href="{{ url_for('caregiver_access') }}" class="btn btn-secondary btn-large">I am a Caregiver</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
